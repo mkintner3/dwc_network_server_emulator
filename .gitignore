@@ -231,6 +231,7 @@ tools/data/*
 *.db
 *.db-journal
 test*.py
+!tests/test_*.py
 .private/*
 logs/*
 adminpageconf.json

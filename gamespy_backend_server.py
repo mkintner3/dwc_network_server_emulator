@@ -359,6 +359,23 @@ class GameSpyBackendServer(object):
             if filters:
                 translated, variables = self.translate_expression(filters)
 
+                # A server that doesn't have every field used by the filter
+                # (e.g. a QR session that hasn't sent its dwc_* keys yet)
+                # can't match it. Skip it instead of evaluating an
+                # expression with unresolved names, which validate_ast
+                # rejects and which used to be logged as "Invalid filter(s)"
+                # for perfectly valid filters.
+                missing = [translated[idx] for idx in variables
+                           if translated[idx] not in ("and", "or") and
+                           translated[idx] not in server]
+                if missing:
+                    logger.log(logging.DEBUG,
+                               "Server %s skipped, missing field(s) %s"
+                               " for filter: %s",
+                               server.get('__session__'),
+                               ', '.join(missing), filters)
+                    continue
+
                 for idx in variables:
                     token = translated[idx]
 
@@ -366,12 +383,21 @@ class GameSpyBackendServer(object):
                         token = server[token]
                         _, _, token_type = self.get_token(token)
 
-                        if token_type == TokenType.FIELD:
+                        if token_type == TokenType.NUMBER:
+                            try:
+                                int(token)
+                            except ValueError:
+                                # e.g. "1.5" or "12abc"
+                                token_type = TokenType.STRING
+
+                        if token_type != TokenType.NUMBER:
                             # At this point, any field should be a string.
                             # This does not support stuff like:
                             # dwc_test = 'test', dwc_test2 = dwc_test,
                             # dwc_test3 = dwc_test2
-                            token = '"' + token + '"'
+                            # repr() quotes and escapes the value safely,
+                            # including empty values and embedded quotes.
+                            token = repr(token)
 
                         elif token_type == TokenType.NUMBER:
                             for idx2 in range(idx + 1, len(translated)):
@@ -408,9 +434,12 @@ class GameSpyBackendServer(object):
                 # unsanitized inputs. The validate_ast function has a fairly
                 # strict whitelist so it should be safe in what it accepts as
                 # valid.
-                m = ast.parse(q, "<string>", "exec")
-                valid_filter = True
-                for node in m.body:
+                try:
+                    m = ast.parse(q, "<string>", "exec")
+                except SyntaxError:
+                    m = None
+                valid_filter = m is not None
+                for node in m.body if m else []:
                     valid_filter = self.validate_ast(node, False)
 
                 if not valid_filter:
@@ -433,7 +462,15 @@ class GameSpyBackendServer(object):
                     # be a huge bottleneck. A possible way to speed it up is
                     # to make validate_ast also evaluate the expressions at
                     # the same time as it validates it.
-                    result = eval(q)
+                    try:
+                        result = eval(q)
+                    except Exception:
+                        # e.g. comparing values of incompatible types
+                        logger.log(logging.WARNING,
+                                   "Couldn't evaluate filter for server %s:"
+                                   " %s",
+                                   server.get('__session__'), q)
+                        continue
             else:
                 # There are no filters, so just return the server.
                 result = True
