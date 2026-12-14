@@ -14,6 +14,17 @@ fix for error 52200** (reconnecting without restarting the game).
 Clone it, run `docker compose up -d`, and no special network setup is
 needed.
 
+**At a glance**
+
+- 🐳 **Runs entirely in Docker** (Docker Compose v2). There's no Python 2.7 to
+  install on your machine: the image pins everything it needs.
+- 🔌 Plain Docker bridge networking: consoles and emulators reach it
+  through your host's LAN IP. No macvlan or special network setup.
+- 🌐 Optional built-in DNS server (`--profile dns`) that points the
+  Nintendo WFC / GameSpy names at your host.
+- ✅ Includes the **52200 fix**: you can leave and rejoin online without
+  restarting the game.
+
 > **Thank you to barronwaffles and patapancakes.** This release is built
 > on barronwaffles' DWC server emulator and uses patapancakes' 52200 fix.
 > It couldn't have happened without them. See [Credits](#credits-and-license).
