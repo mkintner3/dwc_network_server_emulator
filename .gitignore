@@ -235,3 +235,14 @@ test*.py
 .private/*
 logs/*
 adminpageconf.json
+
+#############
+## Docker / local deployment
+#############
+
+.env
+data/
+logs/
+*.pcap
+*.pcapng
+config/adminpageconf.json

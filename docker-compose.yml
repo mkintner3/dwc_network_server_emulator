@@ -1,0 +1,72 @@
+# DWC network server emulator - Nintendo DS / Wii online (GameSpy/WFC).
+#
+#   cp .env.example .env && docker compose up -d --build
+#   docker compose --profile dns up -d --build     # also run the DNS server
+#
+# Plain bridge networking: consoles and emulators reach the server
+# through this host's LAN IP. No macvlan, static IPs or NET_ADMIN.
+
+name: dwc-server
+
+services:
+  dwc:
+    build: .
+    restart: unless-stopped
+    environment:
+      DWC_DATA_DIR: /opt/dwc/data
+      DWC_ADMIN_CONF: /opt/dwc/config/adminpageconf.json
+      TZ: ${TZ:-UTC}
+    volumes:
+      - dwc_data:/opt/dwc/data
+      - ./config:/opt/dwc/config:ro
+    ports:
+      - "${HOST_IP:-0.0.0.0}:28910:28910"         # server browser
+      - "${HOST_IP:-0.0.0.0}:29900:29900"         # GPCM (login/profile)
+      - "${HOST_IP:-0.0.0.0}:29901:29901"         # GPSP (player search)
+      - "${HOST_IP:-0.0.0.0}:29920:29920"         # gamestats (TCP)
+      - "${HOST_IP:-0.0.0.0}:27900:27900/udp"     # QR (master server)
+      - "${HOST_IP:-0.0.0.0}:27901:27901/udp"     # NATNEG
+      - "${ADMIN_BIND_IP:-127.0.0.1}:9009:9009"   # admin page
+      - "${ADMIN_BIND_IP:-127.0.0.1}:9998:9998"   # register page
+    # Port 27500 (backend manager) is never published: it trusts every
+    # connection. HTTP services (8000, 9000-9003) are reached via proxy.
+
+  proxy:
+    image: haproxy:2.8
+    restart: unless-stopped
+    volumes:
+      - ./docker/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "${HOST_IP:-0.0.0.0}:80:80"
+    depends_on:
+      dwc:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/80 &&
+          printf 'GET / HTTP/1.0\r\nHost: conntest.nintendowifi.net\r\n\r\n' >&3 &&
+          head -n 1 <&3 | grep -q ' 200 '
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+
+  dns:
+    profiles: [dns]
+    build: ./docker/dnsmasq
+    restart: unless-stopped
+    environment:
+      HOST_IP: ${HOST_IP:-0.0.0.0}
+      DNS_UPSTREAM: ${DNS_UPSTREAM:-1.1.1.1,8.8.8.8}
+    ports:
+      # Bound to HOST_IP only, so it doesn't collide with systemd-resolved
+      # on 127.0.0.53. HOST_IP must be set to the LAN IP for this profile.
+      - "${HOST_IP:-0.0.0.0}:53:53/udp"
+      - "${HOST_IP:-0.0.0.0}:53:53/tcp"
+
+volumes:
+  dwc_data:

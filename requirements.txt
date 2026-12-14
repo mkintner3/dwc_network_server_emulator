@@ -1,0 +1,13 @@
+# Python 2.7 dependencies, pinned to the last versions that support it.
+# Regenerate with: pip install Twisted==20.3.0 && pip freeze
+attrs==21.4.0
+Automat==22.10.0
+constantly==15.1.0
+hyperlink==21.0.0
+idna==2.10
+incremental==22.10.0
+PyHamcrest==1.10.1
+six==1.17.0
+Twisted==20.3.0
+typing==3.10.0.0
+zope.interface==5.5.2

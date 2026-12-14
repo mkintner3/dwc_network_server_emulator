@@ -1,0 +1,13 @@
+.git
+.github
+.env
+data/
+logs/
+*.db
+*.db-journal
+*.pcap
+*.pcapng
+config/
+docs/
+docker/dnsmasq/
+docker/haproxy/
