@@ -102,7 +102,9 @@ class Transaction(object):
 
 
 class GamespyDatabase(object):
-    def __init__(self, filename='gpcm.db'):
+    def __init__(self, filename=None):
+        if filename is None:
+            filename = utils.get_data_path('gpcm.db')
         self.conn = sqlite3.connect(filename, timeout=10.0)
         self.conn.row_factory = sqlite3.Row
 

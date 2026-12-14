@@ -241,6 +241,24 @@ def get_bytes_from_ip_str(ip_str):
     return bytearray([int(x) for x in ip_str.split('.')])
 
 
+def get_data_path(filename):
+    """Return the path of a database file inside the data folder.
+
+    The folder is taken from the DWC_DATA_DIR environment variable and
+    defaults to "data" (relative to the working directory).
+    """
+    data_folder = os.environ.get("DWC_DATA_DIR", "data")
+
+    # Create data folder if it doesn't exist
+    try:
+        os.makedirs(data_folder)
+    except OSError:
+        if not os.path.isdir(data_folder):
+            raise
+
+    return os.path.join(data_folder, filename)
+
+
 def create_logger(loggername, filename, level, log_to_console, log_to_file):
     """Server logging."""
     log_folder = "logs"

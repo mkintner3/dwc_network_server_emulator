@@ -61,7 +61,7 @@ class StorageHTTPServer(BaseHTTPServer.HTTPServer):
 
         self.gamespydb = gs_database.GamespyDatabase()
 
-        self.db = sqlite3.connect('storage.db')
+        self.db = sqlite3.connect(utils.get_data_path('storage.db'))
         self.tables = {}
         self.valid_sql_terms = ['LIKE', '=', 'AND', 'OR']
 
