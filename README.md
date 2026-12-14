@@ -200,11 +200,15 @@ Huge thanks to:
   for the 52200 fix (commit `424c08d`, "Temporarily use profileid as
   userid in certain GameSpy responses"). That's what finally let me get
   out of and back into the lobby without restarting the game.
-
-Couldn't have done it without them.
 - Open source projects referenced by the original authors:
   [OpenSpy Core](https://github.com/sfcspanky/Openspy-Core/),
   [Luigi Auriemma's Gslist and enctypex_decoder](http://aluigi.altervista.org/papers.htm).
+
+Couldn't have done it without them.
+
+The Docker packaging, the matchmaking-filter fix, the tests and these
+docs were put together with help from **Claude** (Anthropic's AI
+assistant, via Claude Code).
 
 Licensed under the **GNU Affero General Public License v3.0**, see
 [LICENSE](LICENSE). If you run a modified version as a public service,
