@@ -15,7 +15,7 @@ Sources that were read (read-only):
 
 Status key: **carried** = re-implemented on `main` · **replaced** =
 same goal, different implementation · **dropped** = intentionally not
-applied · **branch** = lives on a separate branch.
+applied.
 
 ## Infrastructure
 
@@ -38,7 +38,7 @@ applied · **branch** = lives on a separate branch.
 | g | Logout fix: don't delete the session/login ticket on GPCM logout or disconnect, reply `\lo\`, accept `\login\lt\` on the same connection (`/opt/dwc` `gamespy_profile_server.py`) | **dropped** | It did **not** fix 52200. Recorded only. |
 | g2 | `generate_authtoken` always INSERTs and adds `delete_nas_login()` (`/opt/dwc` `gs_database.py`) | **dropped** | Part of the same 52200 experiment. |
 | h | "Invalid filter(s)" on matchmaking filters with `!=` / `<` | **carried (real cause fixed)** | Root cause: it was never the operators. Servers missing a referenced field (QR sessions without `dwc_*` keys yet) leave a bare name in the expression, which the AST validator rejects; even `dwc_pid = 12` was logged as invalid. Empty or non-integer values could also crash the search. Commit "Backend: don't report valid matchmaking filters as invalid" plus `tests/test_backend_filters.py`. |
-| — | conntest reply in a single write with `Content-Length` (`nas_server.py`) | **dropped from main** | A 52200 experiment. Candidate for the `fix/52200-conntest` branch, made only on request. |
+| — | conntest reply in a single write with `Content-Length` (`nas_server.py`) | **dropped** | A 52200 experiment that didn't help; the patapancakes fix solved 52200 instead. |
 | — | Store `publicip` as unsigned instead of signed (`utils.get_ip_uint*`, QR, NATNEG, SB) | **dropped** | Upstream is internally consistent (signed everywhere). There's no evidence it was needed, and it changes the wire format of server lists. |
 | — | Server browser: replace `localip0` with the public IP, zero localIP in forwarded SBCM packets | **dropped** | Workaround for emulators behind a shared VPN (`10.64.0.16`). Environment-specific; documented under *Known issues*. |
 | — | Server browser: spoof `dwc_mresv`, `player_level`, `product_name` for `dwc_mver=3` (Mega Man Star Force 3) | **dropped** | Game-specific matchmaking hack. Not suitable for a general release. |
@@ -58,7 +58,13 @@ applied · **branch** = lives on a separate branch.
   reconnect, but the game never moves on to
   `<game>.available.gs.nintendowifi.net`. Theory: the client rejects
   the conntest response (header case, HTTP/1.0 vs 1.1, body).
-- **Next attempts:** branch `fix/52200-patapancakes` (patapancakes
-  `424c08d`: send `profileid` as `userid` in `\lc\2` and `getprofile`).
-  Then, only on request, `fix/52200-conntest` (match Nintendo's real
-  conntest response).
+- **Fixed (in testing) by patapancakes `424c08d`**, now on `main`: the
+  GPCM `\lc\2` login reply and the `getprofile` reply send `profileid`
+  in the `userid` field (the 13-digit userid likely overflows on the DS).
+  Tested 2026-12-14 with Mega Man Star Force 3 (Black Ace / Red Joker,
+  USA) on melonDS: connected, searched for a match, disconnected and got
+  back into the lobby from the main screen **without restarting the
+  game**. No 52200. Not tested yet: a real match against a second
+  player, and other games.
+- If 52200 comes back for some game, the next idea is matching the
+  conntest response to Nintendo's real one (headers, HTTP version, body).

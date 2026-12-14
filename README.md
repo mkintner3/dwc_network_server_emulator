@@ -7,10 +7,27 @@ NATNEG, gamestats, sake storage and DLS1 downloads).
 
 This is a packaged release of
 [barronwaffles/dwc_network_server_emulator](https://github.com/barronwaffles/dwc_network_server_emulator)
-with a Docker Compose setup and a few fixes (see
-[docs/FIXES_FROM_OLD_BUILD.md](docs/FIXES_FROM_OLD_BUILD.md)).
+with a Docker Compose setup, a few fixes (see
+[docs/FIXES_FROM_OLD_BUILD.md](docs/FIXES_FROM_OLD_BUILD.md)), and
+**[patapancakes'](https://github.com/patapancakes/dwc_network_server_emulator)
+fix for error 52200** (reconnecting without restarting the game).
 Clone it, run `docker compose up -d`, and no special network setup is
 needed.
+
+> **Thank you to barronwaffles and patapancakes.** This release is built
+> on barronwaffles' DWC server emulator and uses patapancakes' 52200 fix.
+> It couldn't have happened without them. See [Credits](#credits-and-license).
+
+## Tested so far
+
+Not every game has been tested. What has been tested:
+
+| Game | Emulator | Result |
+|---|---|---|
+| Mega Man Star Force 3: Black Ace / Red Joker (USA) | melonDS | Connected, reached the online lobby, disconnected and **got back into the lobby from the main screen without restarting the game**: no more error 52200 with the patapancakes fix. |
+
+Matchmaking against a second real player hasn't been tested yet. If
+you test other games, reports are welcome.
 
 ## Requirements
 
@@ -125,7 +142,8 @@ Then open http://127.0.0.1:9009/banhammer on the host.
 |---|---|
 | Error **20110** / can't reach server | Console DNS isn't pointing at the server: `dig @<HOST_IP> conntest.nintendowifi.net`. Is the proxy healthy? Is `curl -H 'Host: conntest.nintendowifi.net' http://<HOST_IP>/` → `ok`? |
 | Error **23800** | The game was refused at login. This server has no game whitelist, so check `docker compose logs dwc` around the NAS `login` (banned IP/game? wrong DNS sending you to another server?). |
-| Error **52200** on reconnect | Known issue, see below. |
+| Error **23301** right after creating a WFC ID | Seen with Mega Man Star Force 3: Red Joker when its online cheat/patch code wasn't enabled in the emulator. Enable the code for *that* game and region (Black Ace's code doesn't work for Red Joker) and try again. |
+| Error **52200** on reconnect | Fixed by the patapancakes change included here, see [Known issues](#known-issues). If you still see it, please report the game. |
 | `address already in use` on port 53 | systemd-resolved. Set `HOST_IP` to the LAN IP, or see [DNS](#dns). |
 | `Invalid filter(s)` in the log | Fixed on `main`. Valid filters are no longer reported; a real warning now means a genuinely unsupported filter. |
 | Ports 27900/27901 silent | UDP must reach the host: check the host firewall (`sudo ufw allow 27900:27901/udp`). |
@@ -138,31 +156,18 @@ sudo tcpdump -i any -n -s0 -w dwc-$(date +%F-%H%M).pcap 'host 192.168.1.50'
 
 ## Known issues
 
-- **52200 when reconnecting without relaunching the game.** The first
-  connection and matchmaking work. Reconnecting in the same game
-  session fails until the game is restarted. The branch
-  `fix/52200-patapancakes` carries a candidate fix. What has already
-  been tried is listed in
+- **Not all games are tested** (see [Tested so far](#tested-so-far)).
+- **52200 when reconnecting without relaunching the game**: fixed in
+  testing with patapancakes' change (the GPCM login and profile replies
+  send the profile ID in the `userid` field; the 13-digit user ID likely
+  overflows on the DS). Tested with Mega Man Star Force 3 only. The
+  full history is in
   [docs/FIXES_FROM_OLD_BUILD.md](docs/FIXES_FROM_OLD_BUILD.md#error-52200-whats-been-tried).
 - **HTTP/0.9 requests aren't accepted** by the HAProxy front end (no known
   game needs them).
 - **Emulators behind a shared VPN/NAT IP** can mis-detect peers as being on
   the same LAN and try a direct connection that fails.
 - Python 2.7 is end-of-life; the image is pinned so it keeps building.
-
-## Branches
-
-| Branch | Purpose |
-|---|---|
-| `main` | Clean upstream + Docker/proxy/DNS setup + general fixes. Works on its own. |
-| `fix/52200-patapancakes` | `main` + only patapancakes' commit `424c08d` (send `profileid` as `userid` in the GPCM login/getprofile replies). Experimental. |
-
-Switch and rebuild:
-
-```sh
-git checkout fix/52200-patapancakes && docker compose up -d --build   # try the fix
-git checkout main && docker compose up -d --build                     # back to main
-```
 
 ## Development
 
@@ -173,10 +178,19 @@ docker compose run --rm --no-deps dwc python -m unittest discover -s tests -v
 
 ## Credits and license
 
-- Original project: [polaris-/dwc_network_server_emulator](https://github.com/polaris-/dwc_network_server_emulator)
-  and its contributors, maintained at
-  [barronwaffles/dwc_network_server_emulator](https://github.com/barronwaffles/dwc_network_server_emulator).
-- 52200 login fix candidate: [patapancakes (maru)](https://github.com/patapancakes/dwc_network_server_emulator).
+Huge thanks to:
+
+- **[barronwaffles](https://github.com/barronwaffles/dwc_network_server_emulator)**
+  for maintaining the DWC network server emulator this release is built
+  on, and to the original
+  [polaris-/dwc_network_server_emulator](https://github.com/polaris-/dwc_network_server_emulator)
+  authors and all of its contributors.
+- **[patapancakes (maru)](https://github.com/patapancakes/dwc_network_server_emulator)**
+  for the 52200 fix (commit `424c08d`, "Temporarily use profileid as
+  userid in certain GameSpy responses"). That's what finally let me get
+  out of and back into the lobby without restarting the game.
+
+Couldn't have done it without them.
 - Open source projects referenced by the original authors:
   [OpenSpy Core](https://github.com/sfcspanky/Openspy-Core/),
   [Luigi Auriemma's Gslist and enctypex_decoder](http://aluigi.altervista.org/papers.htm).
