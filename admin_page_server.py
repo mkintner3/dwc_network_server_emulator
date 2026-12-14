@@ -27,7 +27,7 @@ import codecs
 import sqlite3
 import collections
 import json
-import os.path
+import os
 import logging
 
 import other.utils as utils
@@ -49,9 +49,11 @@ adminpageconf = None
 admin_username = None
 admin_password = None
 
-if os.path.exists('adminpageconf.json'):
+adminpageconf_path = os.environ.get('DWC_ADMIN_CONF', 'adminpageconf.json')
+
+if os.path.exists(adminpageconf_path):
     try:
-        adminpageconf = json.loads(file('adminpageconf.json').read().strip())
+        adminpageconf = json.loads(file(adminpageconf_path).read().strip())
         admin_username = str(adminpageconf['username'])
         admin_password = str(adminpageconf['password'])
     except Exception as e:
