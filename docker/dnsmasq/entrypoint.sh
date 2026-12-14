@@ -29,6 +29,10 @@ ${upstream_lines}
 address=/nintendowifi.net/${HOST_IP}
 # GameSpy (gpcm, gpsp, *.available.gs, *.master.gs, *.natneg*, ...)
 address=/gamespy.com/${HOST_IP}
+# Answer these domains locally only, so AAAA/other queries for them get
+# an empty answer instead of leaking to the real (Nintendo) records.
+local=/nintendowifi.net/
+local=/gamespy.com/
 CONF
 
 echo "dns: answering nintendowifi.net and gamespy.com with ${HOST_IP}"
