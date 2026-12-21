@@ -49,6 +49,9 @@ needed.
   start an empty database. **Updating an older install?** See
   [Moving your data](#moving-your-data-from-an-older-install) first.
 - Added [Known issues / tips](#known-issues--tips) for connecting and DNS.
+- **Added 16 DS and Wii games** to `gslist.cfg`, and stats keys for 4 games
+  to `gamestats.cfg`, from WiiLink's wfc-server. Being listed doesn't mean
+  every online feature of a game works.
 
 ## Tested so far
 
@@ -261,7 +264,8 @@ Huge thanks to:
 - **[WiiLink's wfc-server](https://github.com/WiiLink24/wfc-server)**
   (AGPL-3.0), whose friend status messages send `ip` as 0 and whose
   gamestats session keys stay small. Both workarounds here follow it; no
-  code was copied.
+  code was copied. Its `game_list.tsv` is also the source of the 16 games
+  and 4 stats keys added to `gslist.cfg` and `gamestats.cfg` on 2026-12-21.
 - Open source projects referenced by the original authors:
   [OpenSpy Core](https://github.com/sfcspanky/Openspy-Core/),
   [Luigi Auriemma's Gslist and enctypex_decoder](http://aluigi.altervista.org/papers.htm).
