@@ -669,9 +669,12 @@ class PlayerSession(LineReceiver):
             # Going offline, don't need to send the other information.
             status_msg = "|s|%s|ss|%s" % (self.status, self.statstring)
         else:
-            status_msg = "|s|%s|ss|%s|ls|%s|ip|%d|p|0|qm|0" % (
-                self.status, self.statstring, self.locstring,
-                self.get_ip_as_int(self.address.host)
+            # Always send ip as 0. As a number, most addresses are above
+            # 2^31-1, and DS games that receive one fail to reconnect with
+            # error 52200 until relaunched. Workaround from WiiLink's
+            # wfc-server: https://github.com/WiiLink24/wfc-server
+            status_msg = "|s|%s|ss|%s|ls|%s|ip|0|p|0|qm|0" % (
+                self.status, self.statstring, self.locstring
             )
 
         msg = gs_query.create_gamespy_message([
@@ -718,13 +721,11 @@ class PlayerSession(LineReceiver):
 
             if buddy['buddyProfileId'] in self.sessions and \
                self.sessions[buddy['buddyProfileId']].gameid == self.gameid:
-                status_msg = "|s|%s|ss|%s|ls|%s|ip|%d|p|0|qm|0" % (
+                # ip is always 0, see send_status_to_friends.
+                status_msg = "|s|%s|ss|%s|ls|%s|ip|0|p|0|qm|0" % (
                     self.sessions[buddy['buddyProfileId']].status,
                     self.sessions[buddy['buddyProfileId']].statstring,
-                    self.sessions[buddy['buddyProfileId']].locstring,
-                    self.get_ip_as_int(self.sessions[
-                        buddy['buddyProfileId']
-                    ].address.host))
+                    self.sessions[buddy['buddyProfileId']].locstring)
             else:
                 status_msg = "|s|0|ss|Offline"
 

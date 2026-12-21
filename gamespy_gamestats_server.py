@@ -186,7 +186,10 @@ class Gamestats(LineReceiver):
         if "gamename" in data_parsed:
             self.gameid = data_parsed['gamename']
 
-        self.session = utils.generate_random_number_str(10)
+        # 8 digits, so the key fits in a signed 32-bit integer on the DS
+        # (10 digits often don't). WiiLink's wfc-server limits it too:
+        # https://github.com/WiiLink24/wfc-server
+        self.session = utils.generate_random_number_str(8)
 
         msg = gs_query.create_gamespy_message([
             ('__cmd__', "lc"),

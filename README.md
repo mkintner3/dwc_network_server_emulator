@@ -22,12 +22,33 @@ needed.
   through your host's LAN IP. No macvlan or special network setup.
 - 🌐 Optional built-in DNS server (`--profile dns`) that points the
   Nintendo WFC / GameSpy names at your host.
-- ✅ Includes the **52200 fix**: you can leave and rejoin online without
-  restarting the game.
+- ✅ Includes the **52200 fixes**: you can leave and rejoin online without
+  restarting the game, including when a friend is online.
 
 > **Thank you to barronwaffles and patapancakes.** This release is built
 > on barronwaffles' DWC server emulator and uses patapancakes' 52200 fix.
-> It couldn't have happened without them. See [Credits](#credits-and-license).
+> It couldn't have happened without them. Thanks also to WiiLink, whose
+> wfc-server showed how to fix 52200 with friends.
+> See [Credits](#credits-and-license).
+
+## Changelog
+
+### 2026-12-21
+
+- **Fixed error 52200 when a friend is online.** Friend status messages
+  now send `ip` as 0. Most IP addresses, written as one number, are above
+  2^31-1, which appears to break DS games until they are relaunched. Same
+  workaround as WiiLink's wfc-server.
+- **Shorter gamestats session key** (8 digits instead of 10), so it always
+  fits in a signed 32-bit integer too.
+- **Mega Man Star Force 3** (Black Ace / Red Joker): documented the
+  [supported versions](#mega-man-star-force-3) and added a test for their
+  game list entries.
+- **The database volume now has a fixed name, `dwc_data`**, so renaming or
+  re-cloning the folder, or changing the Compose project name, doesn't
+  start an empty database. **Updating an older install?** See
+  [Moving your data](#moving-your-data-from-an-older-install) first.
+- Added [Known issues / tips](#known-issues--tips) for connecting and DNS.
 
 ## Tested so far
 
@@ -37,8 +58,23 @@ Not every game has been tested. What has been tested:
 |---|---|---|
 | Mega Man Star Force 3: Black Ace / Red Joker (USA) | melonDS | Connected, reached the online lobby, disconnected and **got back into the lobby from the main screen without restarting the game**: no more error 52200 with the patapancakes fix. |
 
-Matchmaking against a second real player hasn't been tested yet. If
-you test other games, reports are welcome.
+The two 52200 fixes from 2026-12-21 were tested with Star Force 3 (USA) on
+a private server built from the same upstream code: two players who were
+friends could each leave and reconnect. That server also has experimental
+matchmaking changes that aren't in this release, so a full match between
+two players **hasn't been tested on this release** yet. If you test it, or
+other games, reports are welcome.
+
+### Mega Man Star Force 3
+
+| Region | Game IDs | GameSpy name | Status |
+|---|---|---|---|
+| USA | `CRBE` (Black Ace), `CRRE` (Red Joker) | `acejokerUSds` | Tested, see above |
+| Japan | `CRBJ` (Black Ace), `CRRJ` (Red Joker) | `rman2blkredds` | In the game list, not tested |
+
+Both entries, with their secret keys, are in `gslist.cfg`. No European
+version is listed in GameTDB or the GameSpy game lists. Nothing has to be
+enabled for these games: there is no [whitelist](#game-whitelisting).
 
 ## Requirements
 
@@ -64,8 +100,25 @@ curl -H 'Host: conntest.nintendowifi.net' http://192.168.1.10/   # -> ok
 docker compose logs -f dwc
 ```
 
-Databases (`gpcm.db`, `storage.db`) live on the `dwc-server_dwc_data`
-volume and survive rebuilds.
+Databases (`gpcm.db`, `storage.db`), which hold profiles and friends, live
+on the `dwc_data` volume and survive rebuilds. `docker compose down` keeps
+them; **`docker compose down -v` deletes them**. Every copy of this project
+on the same host uses this volume, so don't run two copies at once.
+
+### Moving your data from an older install
+
+Before 2026-12-21 the volume was called `dwc-server_dwc_data`. After
+updating, copy it once, **before** starting the new version:
+
+```sh
+docker compose down        # without -v
+docker volume create dwc_data
+docker run --rm -v dwc-server_dwc_data:/from:ro -v dwc_data:/to alpine:3.21 cp -a /from/. /to/
+docker compose up -d --build
+```
+
+Compose may warn that `dwc_data` wasn't created by Docker Compose; that's
+fine. The old volume is left as it was.
 
 ### Ports
 
@@ -153,8 +206,8 @@ Then open http://127.0.0.1:9009/banhammer on the host.
 |---|---|
 | Error **20110** / can't reach server | Console DNS isn't pointing at the server: `dig @<HOST_IP> conntest.nintendowifi.net`. Is the proxy healthy? Is `curl -H 'Host: conntest.nintendowifi.net' http://<HOST_IP>/` → `ok`? |
 | Error **23800** | The game was refused at login. This server has no game whitelist, so check `docker compose logs dwc` around the NAS `login` (banned IP/game? wrong DNS sending you to another server?). |
-| Error **23301** right after creating a WFC ID | Seen with Mega Man Star Force 3: Red Joker when its online cheat/patch code wasn't enabled in the emulator. Enable the code for *that* game and region (Black Ace's code doesn't work for Red Joker) and try again. |
-| Error **52200** on reconnect | Fixed by the patapancakes change included here, see [Known issues](#known-issues). If you still see it, please report the game. |
+| Error **23301** right after creating a WFC ID | First check the DNS: seen when the game was reaching Nintendo's real server address instead of this one. `dig @<HOST_IP> nas.nintendowifi.net` must return your host's IP, and the console must use that DNS as both primary and secondary. Also seen with Mega Man Star Force 3: Red Joker when its online cheat/patch code wasn't enabled in the emulator. Enable the code for *that* game and region (Black Ace's code doesn't work for Red Joker) and try again. |
+| Error **52200** on reconnect | Fixed by the changes included here, see [Known issues / tips](#known-issues--tips). If you still see it, please report the game. |
 | `address already in use` on port 53 | systemd-resolved. Set `HOST_IP` to the LAN IP, or see [DNS](#dns). |
 | `Invalid filter(s)` in the log | Fixed on `main`. Valid filters are no longer reported; a real warning now means a genuinely unsupported filter. |
 | Ports 27900/27901 silent | UDP must reach the host: check the host firewall (`sudo ufw allow 27900:27901/udp`). |
@@ -165,13 +218,18 @@ Capture a session for debugging (replace the console IP):
 sudo tcpdump -i any -n -s0 -w dwc-$(date +%F-%H%M).pcap 'host 192.168.1.50'
 ```
 
-## Known issues
+## Known issues / tips
 
+- **Connect one at a time.** If two players connect at the same moment, it
+  may take a few tries. Connecting one after the other works.
+- **Re-enter the DNS after redoing the WFC setup** on a DS or emulator,
+  both primary and secondary.
 - **Not all games are tested** (see [Tested so far](#tested-so-far)).
 - **52200 when reconnecting without relaunching the game**: fixed in
-  testing with patapancakes' change (the GPCM login and profile replies
-  send the profile ID in the `userid` field; the 13-digit user ID likely
-  overflows on the DS). Tested with Mega Man Star Force 3 only. The
+  testing. DS games appear to break on numbers above 2^31-1, and there
+  were two causes: the 13-digit user ID (patapancakes' change sends the
+  profile ID instead) and the IP address in friend status messages (now
+  sent as 0). Tested with Mega Man Star Force 3 only. The
   full history is in
   [docs/FIXES_FROM_OLD_BUILD.md](docs/FIXES_FROM_OLD_BUILD.md#error-52200-whats-been-tried).
 - **HTTP/0.9 requests aren't accepted** by the HAProxy front end (no known
@@ -200,6 +258,10 @@ Huge thanks to:
   for the 52200 fix (commit `424c08d`, "Temporarily use profileid as
   userid in certain GameSpy responses"). That's what finally let me get
   out of and back into the lobby without restarting the game.
+- **[WiiLink's wfc-server](https://github.com/WiiLink24/wfc-server)**
+  (AGPL-3.0), whose friend status messages send `ip` as 0 and whose
+  gamestats session keys stay small. Both workarounds here follow it; no
+  code was copied.
 - Open source projects referenced by the original authors:
   [OpenSpy Core](https://github.com/sfcspanky/Openspy-Core/),
   [Luigi Auriemma's Gslist and enctypex_decoder](http://aluigi.altervista.org/papers.htm).

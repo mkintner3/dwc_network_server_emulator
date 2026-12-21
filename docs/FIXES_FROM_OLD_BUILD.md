@@ -23,7 +23,7 @@ applied.
 |---|---|---|---|
 | a | Python 2.7 base image is EOL, buster apt repos gone (old fix: rewrite `sources.list` to archive.debian.org) | **replaced** | The image doesn't need apt at all. `python:2.7.18-slim-buster` is pinned by digest, pip/setuptools/wheel are pinned to their last Py2 releases, and every dependency is pinned in `requirements.txt` (Twisted 20.3.0, zope.interface 5.5.2, …). Nothing depends on a Debian mirror. If apt is ever needed, use `deb http://archive.debian.org/debian buster main`. |
 | b | Services bound to 127.0.0.1; old build edited `altwfc.cfg` to `0.0.0.0` | **carried** | Commit "Config: listen on all interfaces…": a config change, not a sed at build time. **Exception:** `GameSpyManager` (27500) stays on 127.0.0.1. It is a pickle-based `BaseManager` with an empty authkey, and exposing it would allow remote code execution. |
-| c | DBs in `data/` (`gpcm.db`, `storage.db`) on a named volume | **carried** | Commit "Store databases in a data folder": all paths go through `utils.get_data_path()` / `$DWC_DATA_DIR` (the old build only patched two of the eight places that open `gpcm.db`). Volume: `dwc-server_dwc_data`. |
+| c | DBs in `data/` (`gpcm.db`, `storage.db`) on a named volume | **carried** | Commit "Store databases in a data folder": all paths go through `utils.get_data_path()` / `$DWC_DATA_DIR` (the old build only patched two of the eight places that open `gpcm.db`). Volume: `dwc_data` (a fixed name since 2026-12-21, before that `dwc-server_dwc_data`). |
 | d | Reverse proxy on :80 by Host header; DS sends odd HTTP (`HttpProtocolOptions Unsafe LenientMethods Allow0.9` on Apache) | **carried (HAProxy)** | The old build actually used HAProxy 2.8, not Apache, and the owner chose to keep it. Kept: duplicate-Host collapsing and Host routing. Added: `option accept-invalid-http-request` (HAProxy's equivalent of Apache's `Unsafe`), Docker DNS re-resolution, and the **sake** route. The latest old `haproxy.cfg` had lost the sake backend, so `sake.gs.nintendowifi.net` went to the NAS server; an older build still had it. Limitation: HAProxy doesn't accept HTTP/0.9 requests (no client has needed it so far). |
 | — | dnsmasq pointing `nintendowifi.net` / `gamespy.com` at the server | **replaced** | Optional `--profile dns` service built from Alpine (the old `andyshinn/dnsmasq` image is 5+ years old). It needs no NET_ADMIN and binds port 53 on `HOST_IP` only, so it coexists with systemd-resolved. |
 | — | macvlan network, static LAN IP, `mac_address`, NET_ADMIN | **dropped** | Replaced by bridge networking with published ports. |
@@ -64,7 +64,16 @@ applied.
   Tested 2026-12-14 with Mega Man Star Force 3 (Black Ace / Red Joker,
   USA) on melonDS: connected, searched for a match, disconnected and got
   back into the lobby from the main screen **without restarting the
-  game**. No 52200. Not tested yet: a real match against a second
-  player, and other games.
+  game**. No 52200.
+- **Came back once a friend was online** (2026-12-21). Profiles without
+  friends reconnected; profiles that had received a friend status message
+  (`\bm\100`) didn't. Those messages carried the friend's IP address as
+  one number, above 2^31-1 for most addresses, so it was the same kind of
+  overflow as the 13-digit userid.
+- **Fixed by sending `ip` as 0** in both friend status messages, as
+  WiiLink's wfc-server does. The 10-digit gamestats session key could
+  overflow too, so it is now 8 digits. Tested on the private build with two
+  friends on Mega Man Star Force 3 (USA): both reconnected repeatedly.
+  `tests/test_ds_numbers.py` checks these messages.
 - If 52200 comes back for some game, the next idea is matching the
   conntest response to Nintendo's real one (headers, HTTP version, body).

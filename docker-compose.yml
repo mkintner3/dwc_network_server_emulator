@@ -70,3 +70,6 @@ services:
 
 volumes:
   dwc_data:
+    # Fixed name, so renaming or re-cloning the folder keeps using the same
+    # databases. Created automatically on a fresh install.
+    name: dwc_data

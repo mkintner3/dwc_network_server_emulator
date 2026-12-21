@@ -246,3 +246,5 @@ logs/
 *.pcap
 *.pcapng
 config/adminpageconf.json
+*.zip
+*.bak*
